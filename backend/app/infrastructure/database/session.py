@@ -6,14 +6,18 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 load_dotenv()
 
-# Local: usa ./moderaai.db. No Docker, o docker-compose define DATABASE_URL
-# apontando para o volume persistente (sqlite:////data/moderaai.db).
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./moderaai.db")
+# No Docker, o docker-compose monta a DATABASE_URL do PostgreSQL
+# (postgresql+psycopg://usuario:senha@postgres:5432/banco).
+# Fora do Docker, sem DATABASE_URL, usa um SQLite local (./moderaai.db).
+DATABASE_URL = os.getenv("DATABASE_URL") or "sqlite:///./moderaai.db"
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
-# connect_args={"check_same_thread": False} é obrigatório para SQLite no FastAPI
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+if IS_SQLITE:
+    # check_same_thread=False é obrigatório para SQLite no FastAPI
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    # pool_pre_ping descarta conexões que o Postgres encerrou (ex.: após reiniciar o container)
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

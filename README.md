@@ -75,7 +75,7 @@ Os serviços dependem apenas de interfaces (`domain/interfaces`); as implementa�
 ### Backend
 - Python
 - FastAPI
-- SQLAlchemy + SQLite (histórico de auditorias)
+- SQLAlchemy + PostgreSQL (usuários e histórico de auditorias)
 
 ### Inteligência Artificial
 - Google Gemini
@@ -85,7 +85,7 @@ Os serviços dependem apenas de interfaces (`domain/interfaces`); as implementa�
 
 ### Infraestrutura
 - Docker e Docker Compose
-- sqlite-web (interface web do banco de dados)
+- pgAdmin (interface web do banco de dados)
 
 ---
 
@@ -108,7 +108,8 @@ cd ModeraAI
 # 2. Crie o arquivo .env a partir do modelo
 cp .env.example .env        # Windows (PowerShell): Copy-Item .env.example .env
 
-# 3. Abra o .env e preencha GEMINI_API_KEY e APIFY_API_KEY
+# 3. Abra o .env e preencha GEMINI_API_KEY, APIFY_API_KEY, POSTGRES_PASSWORD,
+#    PGADMIN_EMAIL e PGADMIN_PASSWORD
 
 # 4. Suba tudo (a primeira vez demora por causa do build)
 docker compose up --build
@@ -122,9 +123,10 @@ docker compose up --build
 |---|---|---|
 | Frontend (React + Vite) | http://localhost:5173 | Interface da aplicação |
 | Backend (FastAPI) | http://localhost:8000 | API (documentação interativa em http://localhost:8000/docs) |
-| sqlite-web | http://localhost:8080 | Interface web para visualizar e consultar o banco SQLite |
+| pgAdmin | http://localhost:5050 | Interface web do PostgreSQL (login com `PGADMIN_EMAIL` / `PGADMIN_PASSWORD`) |
+| PostgreSQL | `localhost:5432` | Banco de dados (só na sua máquina, para psql/DBeaver) |
 
-> As portas podem ser alteradas no `.env` (`FRONTEND_PORT`, `BACKEND_PORT`, `SQLITE_WEB_PORT`).
+> As portas podem ser alteradas no `.env` (`FRONTEND_PORT`, `BACKEND_PORT`, `POSTGRES_PORT`, `PGADMIN_PORT`).
 
 ### Variáveis de ambiente (`.env`)
 
@@ -135,8 +137,10 @@ docker compose up --build
 | `JWT_SECRET` | ⚠️ | Segredo dos tokens de login. Gere com `openssl rand -hex 32`. Obrigatório (32+ caracteres) quando `ENVIRONMENT=production` |
 | `ENVIRONMENT` | ❌ | `development` (padrão) ou `production`. Em produção o backend não sobe com chaves faltando ou `JWT_SECRET` fraco |
 | `GEMINI_MODEL` | ❌ | Modelo do Gemini (padrão: `gemini-3.5-flash-lite`) |
-| `FRONTEND_PORT` / `BACKEND_PORT` / `SQLITE_WEB_PORT` | ❌ | Portas expostas na sua máquina |
-| `SQLITE_DB_FILE` | ❌ | Nome do arquivo do banco no volume Docker (padrão: `moderaai.db`) |
+| `POSTGRES_PASSWORD` | ✅ | Senha do PostgreSQL. Use só letras e números (`openssl rand -hex 24`) |
+| `POSTGRES_USER` / `POSTGRES_DB` | ❌ | Usuário e nome do banco (padrão: `moderaai`) |
+| `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` | ✅ | Login do pgAdmin. Só valem na primeira subida (ficam salvos no volume `pgadmin_data`) |
+| `FRONTEND_PORT` / `BACKEND_PORT` / `POSTGRES_PORT` / `PGADMIN_PORT` | ❌ | Portas expostas na sua máquina |
 | `CHOKIDAR_USEPOLLING` | ❌ | `true` no Windows/macOS para o hot reload do frontend funcionar; pode ser `false` no Linux |
 
 ⚠️ **O arquivo `.env` contém chaves secretas e nunca deve ser versionado.** Apenas o `.env.example` vai para o GitHub.
@@ -157,9 +161,19 @@ docker compose exec backend python seed.py
 
 ### 🗄️ Banco de dados
 
-O projeto usa **SQLite** (via SQLAlchemy). No Docker, o arquivo do banco fica em um **volume nomeado** (`sqlite_data`), então os dados persistem entre reinicializações. Para explorar as tabelas (`audits`), rodar consultas SQL ou exportar dados, acesse o **sqlite-web** em http://localhost:8080.
+O projeto usa **PostgreSQL** (via SQLAlchemy + psycopg). No Docker, os dados ficam no **volume nomeado** `postgres_data` e persistem entre reinicializações. As tabelas (`users`, `audits`) são criadas automaticamente quando o backend sobe.
 
-> A interface do banco não possui autenticação, por isso é exposta apenas em `127.0.0.1`.
+Para explorar o banco, acesse o **pgAdmin** em http://localhost:5050 e entre com `PGADMIN_EMAIL` / `PGADMIN_PASSWORD`. O servidor **ModeraAI** já aparece cadastrado; na primeira conexão o pgAdmin pede a senha do banco (`POSTGRES_PASSWORD`).
+
+> O PostgreSQL e o pgAdmin são expostos apenas em `127.0.0.1`, nunca na rede. Se você já tem um Postgres local na porta 5432, troque `POSTGRES_PORT` no `.env`.
+
+**Migrando dados de uma versão antiga (SQLite):** se você usava o projeto antes da troca para o PostgreSQL, os dados antigos continuam no volume `moderaai_sqlite_data`. Para copiá-los (contas e histórico, com os mesmos IDs):
+
+```bash
+docker compose run --rm -v moderaai_sqlite_data:/sqlite:ro backend python scripts/migrate_sqlite_to_postgres.py /sqlite/moderaai.db
+```
+
+O script só copia se as tabelas do PostgreSQL estiverem vazias.
 
 ### 🔧 Solução de problemas
 
