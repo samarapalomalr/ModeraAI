@@ -268,7 +268,7 @@ export default function Landing() {
       <section className="l-section">
         <div className="cta-band">
           <h2>Pronto para auditar seu primeiro post?</h2>
-          <p>Sem cadastro. Cole o link e receba o laudo em segundos.</p>
+          <p>Crie sua conta grátis, cole o link e receba o laudo em segundos.</p>
           <a href="#demo" className="button light">
             Começar agora
           </a>

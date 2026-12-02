@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 from typing import Optional
 
@@ -8,6 +9,10 @@ from app.domain.interfaces.content_analyzer import ContentAnalyzer
 from app.domain.interfaces.post_scraper import PostScraper
 from app.domain.interfaces.result_cache import ResultCache
 from app.utils.helpers import validate_instagram_url
+
+logger = logging.getLogger(__name__)
+
+SUPPORTED_PLATFORMS = {"instagram"}
 
 
 class AnalysisService:
@@ -28,51 +33,59 @@ class AnalysisService:
         self._cache = cache
         self._audit_repo = audit_repository
 
-    def analyze_post(self, post_url: str, platform: str = "instagram") -> dict:
+    def analyze_post(self, post_url: str, platform: str = "instagram", user_id: Optional[int] = None) -> dict:
+        platform = (platform or "instagram").lower()
+        if platform not in SUPPORTED_PLATFORMS:
+            raise InvalidPostURLError("Plataforma ainda não suportada. Use um link do Instagram.")
         if not validate_instagram_url(post_url):
             raise InvalidPostURLError("URL inválida. Use um link do Instagram.")
 
         cache_key = post_url.strip().rstrip("/")
         cached = self._cache.get(cache_key)
         if cached:
-            print(f"[Cache] resultado reaproveitado para {cache_key}")
-            return cached
+            logger.info("Cache: resultado reaproveitado para %s", cache_key)
+            result, caption = cached["result"], cached["caption"]
+        else:
+            t_start = time.time()
+            post_data = self._scraper.fetch_post(post_url)
+            t_scrape = time.time()
 
-        t_start = time.time()
-        post_data = self._scraper.fetch_post(post_url)
-        t_scrape = time.time()
+            if not post_data:
+                raise PostDataUnavailableError("Não foi possível obter dados do Instagram.")
 
-        if not post_data:
-            raise PostDataUnavailableError("Não foi possível obter dados do Instagram.")
+            result = self._analyzer.analyze(post_data)
+            t_ai = time.time()
+            caption = post_data.get("caption", "")
 
-        result = self._analyzer.analyze(post_data)
-        t_ai = time.time()
+            logger.info(
+                "Tempo: Apify %.1fs | IA %.1fs | Total %.1fs",
+                t_scrape - t_start, t_ai - t_scrape, t_ai - t_start,
+            )
 
-        print(
-            f"[Tempo] Apify: {t_scrape - t_start:.1f}s | "
-            f"IA: {t_ai - t_scrape:.1f}s | Total: {t_ai - t_start:.1f}s"
-        )
+            if not result.get("ai_failed"):
+                self._cache.set(cache_key, {"result": result, "caption": caption})
 
-        if not result.get("ai_failed"):
-            self._cache.set(cache_key, result)
-
-        # Persistência no banco de dados (atendendo ao fluxo 6 da proposta)
-        if self._audit_repo:
-            try:
-                # O compliance_score pode ser o inverso da toxicidade (ex: 100 - toxicidade)
-                toxicity = result.get("toxicity_score")
-                compliance_score = int(max(0, 100 - toxicity)) if toxicity is not None else None
-                
-                self._audit_repo.save(
-                    platform=platform,
-                    target_url=post_url,
-                    raw_content=post_data.get("caption", ""),
-                    summary=result.get("summary", ""),
-                    compliance_score=compliance_score,
-                    result_json=json.dumps(result, ensure_ascii=False),
-                    status="FAILED" if result.get("ai_failed") else "COMPLETED",
-                )
-            except Exception as e:
-                print(f"[Audit] Aviso: falha ao salvar auditoria no histórico: {e}")
-
+        # Toda análise pedida pelo usuário entra no histórico dele (inclusive as do cache).
+        self._save_audit(user_id, platform, post_url, caption, result)
         return result
+
+    def _save_audit(self, user_id: Optional[int], platform: str, post_url: str, caption: str, result: dict) -> None:
+        if not self._audit_repo:
+            return
+        try:
+            # compliance_score = inverso da toxicidade (100 - toxicidade)
+            toxicity = result.get("toxicity_score")
+            compliance_score = int(max(0, 100 - toxicity)) if toxicity is not None else None
+
+            self._audit_repo.save(
+                user_id=user_id,
+                platform=platform,
+                target_url=post_url,
+                raw_content=caption,
+                summary=result.get("summary", ""),
+                compliance_score=compliance_score,
+                result_json=json.dumps(result, ensure_ascii=False),
+                status="FAILED" if result.get("ai_failed") else "COMPLETED",
+            )
+        except Exception:
+            logger.exception("Falha ao salvar auditoria no histórico")

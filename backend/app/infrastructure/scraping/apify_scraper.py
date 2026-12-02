@@ -1,11 +1,16 @@
+import logging
+
 import requests
 
+from app.core.exceptions import PostDataUnavailableError
 from app.domain.interfaces.post_scraper import PostScraper
 
 # Endpoint do Apify Instagram Scraper
 APIFY_URL = "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items"
 
 MAX_COMMENTS_FOR_AI = 30
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_int(value) -> int:
@@ -57,7 +62,7 @@ class ApifyPostScraper(PostScraper):
         """
 
         if not self._api_key:
-            raise Exception("APIFY_API_KEY não configurada no .env")
+            raise PostDataUnavailableError("Coleta de dados indisponível: APIFY_API_KEY não configurada.")
 
         # Payload otimizado para um post específico
         payload = {
@@ -66,42 +71,44 @@ class ApifyPostScraper(PostScraper):
             "resultsLimit": 1,
         }
 
+        # O token vai no header (e não na query string) para nunca aparecer
+        # em mensagens de erro, logs de proxy ou respostas da API.
         try:
             response = requests.post(
-                f"{APIFY_URL}?token={self._api_key}",
+                APIFY_URL,
                 json=payload,
+                headers={"Authorization": f"Bearer {self._api_key}"},
                 timeout=60,
             )
-
-            response.raise_for_status()
-            data = response.json()
-
-            if not data or len(data) == 0:
-                return {
-                    "caption": "",
-                    "likes": 0,
-                    "comments": 0,
-                    "hashtags": [],
-                    "display_url": None,
-                    "top_comments": [],
-                }
-
-            post = data[0]
-
-            return {
-                "caption": post.get("caption", "") or "",
-                "likes": _safe_int(post.get("likesCount")),
-                "comments": _safe_int(post.get("commentsCount")),
-                "hashtags": post.get("hashtags", []) or [],
-                "display_url": post.get("displayUrl") or (post.get("images") or [None])[0],
-                # Novos campos usados pela IA para inferir o contexto do post
-                "top_comments": _extract_top_comments(post),
-                "owner": post.get("ownerUsername") or post.get("ownerFullName") or "",
-                "type": post.get("type") or post.get("productType") or "",
-                "alt": post.get("alt") or "",
-            }
-
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Erro ao acessar Apify: {str(e)}")
-        except Exception as e:
-            raise Exception(f"Erro ao processar dados do Instagram: {str(e)}")
+            logger.warning("Falha de rede ao acessar o Apify: %s", type(e).__name__)
+            raise PostDataUnavailableError("Não foi possível acessar o serviço de coleta do Instagram.")
+
+        if not response.ok:
+            logger.warning("Apify respondeu status=%s", response.status_code)
+            raise PostDataUnavailableError("O serviço de coleta do Instagram retornou um erro.")
+
+        try:
+            data = response.json()
+        except ValueError:
+            raise PostDataUnavailableError("Resposta inválida do serviço de coleta do Instagram.")
+
+        if not isinstance(data, list) or not data or not isinstance(data[0], dict) or data[0].get("error"):
+            raise PostDataUnavailableError(
+                "Post não encontrado. Verifique se o link está correto e se a publicação é pública."
+            )
+
+        post = data[0]
+
+        return {
+            "caption": post.get("caption", "") or "",
+            "likes": _safe_int(post.get("likesCount")),
+            "comments": _safe_int(post.get("commentsCount")),
+            "hashtags": post.get("hashtags", []) or [],
+            "display_url": post.get("displayUrl") or (post.get("images") or [None])[0],
+            # Campos usados pela IA para inferir o contexto do post
+            "top_comments": _extract_top_comments(post),
+            "owner": post.get("ownerUsername") or post.get("ownerFullName") or "",
+            "type": post.get("type") or post.get("productType") or "",
+            "alt": post.get("alt") or "",
+        }

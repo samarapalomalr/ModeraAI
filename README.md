@@ -114,6 +114,8 @@ cp .env.example .env        # Windows (PowerShell): Copy-Item .env.example .env
 docker compose up --build
 ```
 
+> 🔐 **Login obrigatório:** `/analyze` e `/audits` exigem o header `Authorization: Bearer <token>`. Crie uma conta pela interface (ou em `POST /auth/register`). Cada usuário vê apenas o próprio histórico.
+
 ### Serviços disponíveis
 
 | Serviço | URL | Descrição |
@@ -130,7 +132,9 @@ docker compose up --build
 |---|---|---|
 | `GEMINI_API_KEY` | ✅ | Chave da API do Google Gemini |
 | `APIFY_API_KEY` | ✅ | Token da API do Apify |
-| `GEMINI_MODEL` | ❌ | Modelo do Gemini (padrão: `gemini-2.5-flash`) |
+| `JWT_SECRET` | ⚠️ | Segredo dos tokens de login. Gere com `openssl rand -hex 32`. Obrigatório (32+ caracteres) quando `ENVIRONMENT=production` |
+| `ENVIRONMENT` | ❌ | `development` (padrão) ou `production`. Em produção o backend não sobe com chaves faltando ou `JWT_SECRET` fraco |
+| `GEMINI_MODEL` | ❌ | Modelo do Gemini (padrão: `gemini-3.5-flash-lite`) |
 | `FRONTEND_PORT` / `BACKEND_PORT` / `SQLITE_WEB_PORT` | ❌ | Portas expostas na sua máquina |
 | `SQLITE_DB_FILE` | ❌ | Nome do arquivo do banco no volume Docker (padrão: `moderaai.db`) |
 | `CHOKIDAR_USEPOLLING` | ❌ | `true` no Windows/macOS para o hot reload do frontend funcionar; pode ser `false` no Linux |
@@ -146,7 +150,8 @@ docker compose ps                   # status dos containers
 docker compose down                 # para e remove os containers (mantém o banco)
 docker compose down -v              # ⚠️ também apaga o volume do banco de dados
 
-# Popula o banco com auditorias de teste (sem gastar cota das APIs)
+# Popula o banco com auditorias de teste (sem gastar cota das APIs).
+# Crie uma conta no app antes: as auditorias vão para o primeiro usuário cadastrado.
 docker compose exec backend python seed.py
 ```
 

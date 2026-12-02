@@ -1,12 +1,9 @@
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.api.auth_deps import get_current_user
 from app.api.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, UserResponse
 from app.core.dependencies import get_auth_service
-from app.core.exceptions import (
-    EmailAlreadyRegisteredError,
-    InvalidCredentialsError,
-    InvalidTokenError,
-)
+from app.core.exceptions import EmailAlreadyRegisteredError, InvalidCredentialsError
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -31,11 +28,5 @@ def login(body: LoginRequest, service: AuthService = Depends(get_auth_service)):
 
 
 @router.get("/me", response_model=UserResponse)
-def me(authorization: str = Header(default=""), service: AuthService = Depends(get_auth_service)):
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        raise HTTPException(status_code=401, detail="Não autenticado.")
-    try:
-        return service.get_current_user(token)
-    except (InvalidTokenError, InvalidCredentialsError) as e:
-        raise HTTPException(status_code=401, detail=str(e))
+def me(user=Depends(get_current_user)):
+    return user

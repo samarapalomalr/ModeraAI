@@ -1,14 +1,18 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.infrastructure.database.session import engine, Base
+from app.infrastructure.database.session import ensure_schema
 from app.api.routes.analyze import router as analyze_router
 from app.api.routes.media import router as media_router
 from app.api.routes.auth import router as auth_router
 from app.core.config import settings
-import app.infrastructure.database.models
+import app.infrastructure.database.models  # noqa: F401 (registra os modelos)
 
-# Cria o arquivo moderaai.db automaticamente caso nao exista
-Base.metadata.create_all(bind=engine)
+logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+
+# Cria o arquivo moderaai.db (se não existir) e aplica migrações simples
+ensure_schema()
 
 app = FastAPI(
     title="Modera AI Backend",

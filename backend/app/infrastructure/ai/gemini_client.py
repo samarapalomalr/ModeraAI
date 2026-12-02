@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import time
 
@@ -14,6 +15,11 @@ FALLBACK_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
 ]
+logger = logging.getLogger(__name__)
+
+# Tempo máximo somado de todas as tentativas/modelos numa única chamada.
+TOTAL_DEADLINE_SECONDS = 60
+
 RETRY_SAME_MODEL = ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED")  # sobrecarga: espera e repete
 
 # Em moderação o modelo precisa poder LER conteúdo ofensivo sem ser bloqueado.
@@ -29,7 +35,7 @@ def _extract_text(response) -> str | None:
     try:
         return response.text
     except Exception as e:
-        print(f"[Gemini parse error]: {e}")
+        logger.warning("Gemini: erro ao ler resposta: %s", e)
         return None
 
 
@@ -64,7 +70,7 @@ class GeminiClient:
                     mime = "image/jpeg"
                 return types.Part.from_bytes(data=res.content, mime_type=mime)
         except Exception as img_err:
-            print(f"[Aviso]: Imagem não carregada para o Gemini: {img_err}")
+            logger.warning("Imagem não carregada para o Gemini: %s", type(img_err).__name__)
         return None
 
     @staticmethod
@@ -77,7 +83,7 @@ class GeminiClient:
         safety = [types.SafetySetting(category=c, threshold="BLOCK_NONE") for c in SAFETY_CATEGORIES]
         return types.GenerateContentConfig(
             response_mime_type="application/json",
-            max_output_tokens=2048,
+            max_output_tokens=3072,
             thinking_config=thinking,
             safety_settings=safety,
         )
@@ -92,7 +98,12 @@ class GeminiClient:
         models = [self._model] + [m for m in FALLBACK_MODELS if m != self._model]
         last_error = None
 
+        deadline = time.time() + TOTAL_DEADLINE_SECONDS
+
         for model_name in models:
+            if time.time() >= deadline:
+                logger.warning("Gemini: prazo total de %ss esgotado; não tenta mais modelos", TOTAL_DEADLINE_SECONDS)
+                break
             for attempt in range(2):  # 2 tentativas por modelo
                 try:
                     t0 = time.time()
@@ -109,16 +120,16 @@ class GeminiClient:
                             reason = response.candidates[0].finish_reason
                         except Exception:
                             pass
-                        print(f"[Gemini:{model_name}] resposta vazia | finish_reason={reason} | feedback={getattr(response, 'prompt_feedback', None)}")
+                        logger.warning("Gemini:%s resposta vazia | finish_reason=%s", model_name, reason)
                         raise Exception("Resposta vazia do Gemini")
 
                     parsed = json.loads(_clean_json_text(text))
-                    print(f"[Gemini:{model_name}] ok em {time.time() - t0:.1f}s")
+                    logger.info("Gemini:%s ok em %.1fs", model_name, time.time() - t0)
                     return parsed
 
                 except Exception as e:
                     last_error = e
-                    print(f"[Gemini:{model_name}] tentativa {attempt + 1} falhou: {e}")
+                    logger.warning("Gemini:%s tentativa %d falhou: %s", model_name, attempt + 1, e)
                     if attempt == 0 and any(m in str(e) for m in RETRY_SAME_MODEL):
                         time.sleep(1)  # sobrecarga temporária: repete uma vez no mesmo modelo
                         continue
