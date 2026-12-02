@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAnalyze } from "../hooks/useAnalyze";
+import { useAuth } from "../context/AuthContext";
 import Loader from "./Loader";
 import ResultCard from "./ResultCard";
 import TextInput from "./TextInput";
@@ -27,7 +28,26 @@ const PLATFORMS = [
 export default function Demo() {
   const [platform, setPlatform] = useState("instagram");
   const { analyze, data, loading, error, reset } = useAnalyze();
+  const { isAuthenticated } = useAuth();
   const selectedPlatform = PLATFORMS.find((p) => p.id === platform);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="demo">
+        <div className="card demo-locked">
+          <h3>Entre para analisar posts</h3>
+          <p className="subtitle">
+            As análises usam serviços pagos (Apify e Google Gemini) e ficam salvas no seu histórico,
+            por isso é preciso ter uma conta.
+          </p>
+          <div className="demo-locked-actions">
+            <a href="#/login" className="button ghost">Entrar</a>
+            <a href="#/cadastro" className="button">Criar conta grátis</a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="demo">

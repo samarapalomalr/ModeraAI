@@ -12,12 +12,18 @@ def extract_hashtags(text: str):
     return re.findall(r"#\w+", text or "")
 
 
+def host_matches(host: str, allowed_domains) -> bool:
+    """True se host é um dos domínios ou subdomínio deles (evita 'evilinstagram.com')."""
+    host = (host or "").lower().rstrip(".")
+    return any(host == d or host.endswith("." + d) for d in allowed_domains)
+
+
 def validate_instagram_url(url: str) -> bool:
     try:
-        parsed = urlparse(url)
-        return "instagram.com" in parsed.netloc
+        parsed = urlparse((url or "").strip())
     except Exception:
         return False
+    return parsed.scheme in ("http", "https") and host_matches(parsed.hostname, ("instagram.com",))
 
 
 def build_ai_prompt(post_data: dict) -> str:

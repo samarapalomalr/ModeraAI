@@ -16,10 +16,11 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Defina GEMINI_API_KEY no arquivo .env}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       APIFY_API_KEY: ${APIFY_API_KEY:?Defina APIFY_API_KEY no arquivo .env}
       # Segredo para assinar os tokens de login (troque em produção)
       JWT_SECRET: ${JWT_SECRET:-dev-insecure-change-me}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       # Banco SQLite salvo no volume compartilhado com o sqlite-web
       DATABASE_URL: sqlite:////data/${SQLITE_DB_FILE:-moderaai.db}
     volumes:

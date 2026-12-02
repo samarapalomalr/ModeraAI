@@ -328,6 +328,11 @@ a.button { text-decoration: none; display: inline-block; text-align: center; }
 
 /* ---------- Demo ---------- */
 .demo { max-width: 880px; margin: 0 auto; }
+.demo-locked { text-align: center; padding: 36px 28px; }
+.demo-locked h3 { margin: 0 0 10px; font-size: 1.25rem; }
+.demo-locked .subtitle { max-width: 520px; margin: 0 auto; }
+.demo-locked-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.demo-locked-actions .button { text-decoration: none; }
 
 /* ---------- Tech ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }

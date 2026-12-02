@@ -4,12 +4,12 @@ Permite testar os endpoints de histórico e a interface sem gastar cotas de APIs
 """
 import json
 from datetime import datetime, timezone
-from app.infrastructure.database.session import engine, Base, SessionLocal
-from app.infrastructure.database.models import Audit
+from app.infrastructure.database.session import SessionLocal, ensure_schema
+from app.infrastructure.database.models import Audit, User
 
 def seed():
     # Garante que as tabelas existem
-    Base.metadata.create_all(bind=engine)
+    ensure_schema()
     db = SessionLocal()
 
     try:
@@ -19,8 +19,15 @@ def seed():
             print(f"[SEED] Banco já possui {count} registros. Operação abortada para evitar duplicações.")
             return
 
+        # O histórico é por usuário: as auditorias de teste vão para o primeiro usuário cadastrado.
+        owner = db.query(User).order_by(User.id).first()
+        if owner is None:
+            print("[SEED] Nenhum usuário cadastrado. Crie uma conta no app e rode o seed novamente.")
+            return
+
         mock_audits = [
             Audit(
+                user_id=owner.id,
                 platform="instagram",
                 target_url="https://www.instagram.com/p/DB123456/",
                 raw_content="Post patrocinado promovendo suplemento alimentar sem indicação clara de publi.",
@@ -35,6 +42,7 @@ def seed():
                 created_at=datetime.now(timezone.utc)
             ),
             Audit(
+                user_id=owner.id,
                 platform="instagram",
                 target_url="https://www.instagram.com/p/DB654321/",
                 raw_content="Vídeo institucional demonstrando linha de cosméticos veganos com selos de certificação.",
@@ -49,6 +57,7 @@ def seed():
                 created_at=datetime.now(timezone.utc)
             ),
             Audit(
+                user_id=owner.id,
                 platform="instagram",
                 target_url="https://www.instagram.com/p/DB987654/",
                 raw_content="Carrossel comparando dois produtos concorrentes com menção direta à marca rival.",
@@ -66,7 +75,7 @@ def seed():
 
         db.add_all(mock_audits)
         db.commit()
-        print(f"[SEED] Sucesso: {len(mock_audits)} auditorias de teste foram inseridas no banco SQLite!")
+        print(f"[SEED] Sucesso: {len(mock_audits)} auditorias de teste foram inseridas para {owner.email}!")
 
     except Exception as e:
         db.rollback()

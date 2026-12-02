@@ -1,10 +1,12 @@
 import { useState } from "react";
 import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
 
 export function useAnalyze() {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const { clearSession } = useAuth();
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -69,14 +71,20 @@ export function useAnalyze() {
           err.message,
         );
 
-        // Erros 4xx (ex.: URL inválida) são do usuário: repetir não adianta
         const status = err.response?.status;
-        const isClientError = status >= 400 && status < 500;
 
-        // -----------------------------
-        // Retry logic
-        // -----------------------------
-        if (!isClientError && attempts < maxAttempts) {
+        // Sessão expirada ou inválida: desloga e pede novo login.
+        if (status === 401) {
+          clearSession();
+          setError("Sua sessão expirou. Faça login novamente para analisar posts.");
+          setLoading(false);
+          return;
+        }
+
+        // Só repete quando o backend nem respondeu (rede/cold start).
+        // Se ele respondeu com erro, a análise (Apify + Gemini) já foi tentada
+        // e repetir só dobraria o tempo e o custo.
+        if (!err.response && attempts < maxAttempts) {
           setError("⚠️ Servidor instável... tentando novamente");
           await sleep(2500);
           continue;
