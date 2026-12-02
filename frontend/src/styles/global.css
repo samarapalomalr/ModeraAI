@@ -229,6 +229,51 @@ body {
 .list.recs li { border-left-color: var(--accent); }
 @keyframes slideRight { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 
+/* Selo geral (Conteúdo Seguro / Requer Atenção / Perigoso) */
+.status-banner {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin: 0 0 24px;
+  border-radius: 14px; border: 1px solid var(--border); background: var(--surface-strong);
+}
+.status-banner > div { display: flex; flex-direction: column; gap: 2px; }
+.status-banner strong { font-size: 1.05rem; }
+.status-banner span:not(.status-icon) { color: var(--text-soft); font-size: 0.9rem; }
+.status-icon { font-size: 1.6rem; line-height: 1; }
+.status-banner.ok { background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.35); }
+.status-banner.ok strong { color: var(--ok); }
+.status-banner.warn { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.35); }
+.status-banner.warn strong { color: var(--warn); }
+.status-banner.danger { background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.4); }
+.status-banner.danger strong { color: var(--danger); }
+
+.media-note { margin: 10px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+.section-sub { margin: -4px 0 12px; color: var(--muted); font-size: 0.88rem; }
+
+/* Alertas por categoria */
+.category-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.category-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: 12px; background: var(--surface-strong);
+  border: 1px solid var(--border); font-size: 0.88rem;
+}
+.category-name { color: var(--text-soft); font-weight: 500; }
+.category-level { font-weight: 700; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.category-item.ok { border-color: rgba(52, 211, 153, 0.35); }
+.category-item.ok .category-level { color: var(--ok); }
+.category-item.warn { border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.07); }
+.category-item.warn .category-level { color: var(--warn); }
+.category-item.danger { border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.08); }
+.category-item.danger .category-level { color: var(--danger); }
+
+/* Comentários ofensivos */
+.offensive-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.offensive-list li {
+  padding: 14px 16px; border-radius: 12px; background: rgba(248, 113, 113, 0.06);
+  border: 1px solid rgba(248, 113, 113, 0.25); border-left: 3px solid var(--danger);
+}
+.offensive-list blockquote { margin: 0 0 10px; color: var(--text); font-size: 0.95rem; line-height: 1.5; word-break: break-word; }
+.offensive-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--text-soft); font-size: 0.85rem; }
+.offensive-meta .badge { padding: 4px 10px; font-size: 0.75rem; }
+
 .actions { margin-top: 28px; text-align: center; }
 
 .footer { text-align: center; color: var(--footer); font-size: 0.8rem; margin-top: 48px; }

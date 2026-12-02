@@ -1,8 +1,13 @@
+import logging
+
 from app.domain.interfaces.content_analyzer import ContentAnalyzer
 from app.domain.normalizers import (
     is_copy_of_caption,
     normalize_age_rating,
+    normalize_categories,
     normalize_harm,
+    normalize_media_type,
+    normalize_offensive_comments,
     normalize_toxicity,
 )
 from app.domain.scoring import (
@@ -15,6 +20,8 @@ from app.infrastructure.ai.gemini_client import GeminiClient
 from app.infrastructure.ai.prompt_builder import build_inference_prompt, extract_comment_texts
 from app.utils.helpers import clean_text
 
+logger = logging.getLogger(__name__)
+
 SUMMARY_FAILED_MSG = "Não foi possível gerar o resumo automático desta publicação."
 
 
@@ -24,9 +31,8 @@ class GeminiContentAnalyzer(ContentAnalyzer):
     def __init__(self, client: GeminiClient):
         self._client = client
 
-    def _generate_inferred_analysis(self, post_data: dict, caption: str) -> dict:
+    def _generate_inferred_analysis(self, post_data: dict, caption: str, comments: list[str]) -> dict:
         """Chama o Gemini até 2 vezes; na 2ª o prompt fica mais rígido se o resumo copiou a legenda."""
-        comments = extract_comment_texts(post_data)
         display_url = post_data.get("display_url")
 
         result = None
@@ -37,7 +43,7 @@ class GeminiContentAnalyzer(ContentAnalyzer):
             summary = (result.get("summary") or "").strip()
             if len(summary) >= 15 and not is_copy_of_caption(summary, caption):
                 return result
-            print(f"[Resumo] tentativa {attempt + 1} copiou a legenda ou veio vazio; retentando...")
+            logger.info("Resumo: tentativa %d copiou a legenda ou veio vazio; retentando", attempt + 1)
 
         return result  # devolve o último resultado mesmo assim
 
@@ -47,9 +53,11 @@ class GeminiContentAnalyzer(ContentAnalyzer):
         likes, comments = get_precise_metrics(post)
         engagement_score = calculate_engagement(likes, comments)
         viral = classify_virality(engagement_score)
+        media_type = normalize_media_type(post.get("type"))
+        comment_texts = extract_comment_texts(post)
 
         try:
-            ai_result = self._generate_inferred_analysis(post, caption)
+            ai_result = self._generate_inferred_analysis(post, caption, comment_texts)
 
             summary_text = (ai_result.get("summary") or "").strip()
             if len(summary_text) < 15:
@@ -58,8 +66,13 @@ class GeminiContentAnalyzer(ContentAnalyzer):
             return {
                 "metrics": {"likes": likes, "comments": comments},
                 "display_url": display_url,
+                "media_type": media_type,
                 "engagement_score": engagement_score,
                 "viral_classification": viral,
+                "categories": normalize_categories(ai_result.get("categories")),
+                "offensive_comments": normalize_offensive_comments(
+                    ai_result.get("offensive_comments"), comment_texts
+                ),
                 "content_type": detect_content_type(caption, ai_result.get("content_type")),
                 "sentiment": ai_result.get("sentiment", "Saudável"),
                 "age_rating": normalize_age_rating(ai_result.get("age_rating")),
@@ -72,14 +85,17 @@ class GeminiContentAnalyzer(ContentAnalyzer):
             }
 
         except Exception as error:
-            print(f"[AI ERROR CATCHED]: {error}")
+            logger.warning("Falha na análise por IA: %s", error)
 
             # Fallback honesto: NÃO copia a legenda e NÃO afirma que o post é seguro.
             return {
                 "metrics": {"likes": likes, "comments": comments},
                 "display_url": display_url,
+                "media_type": media_type,
                 "engagement_score": engagement_score,
                 "viral_classification": viral,
+                "categories": {},
+                "offensive_comments": [],
                 "content_type": "Geral",
                 "sentiment": "Indeterminado",
                 "age_rating": "Indeterminado",

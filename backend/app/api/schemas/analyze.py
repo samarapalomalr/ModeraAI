@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Dict, List, Optional
 from datetime import datetime
 
 
@@ -19,12 +19,19 @@ class Metrics(BaseModel):
     comments: int = 0
 
 
+class OffensiveComment(BaseModel):
+    text: str
+    category: str   # chave de RISK_CATEGORIES (hate_speech, violence, ...)
+    reason: str
+
+
 # -----------------------------
 # RESPONSE
 # -----------------------------
 class AnalyzeResponse(BaseModel):
     metrics: Metrics
     display_url: Optional[str] = None
+    media_type: str = "imagem"          # imagem, video ou carrossel
     engagement_score: float
     viral_classification: str
     content_type: str
@@ -32,6 +39,8 @@ class AnalyzeResponse(BaseModel):
     age_rating: str = "Indeterminado"   # Livre, 10+, 12+, 14+, 16+, 18+
     toxicity_score: Optional[float] = None       # 0-100, estimado pela IA (None se a IA falhar)
     harm_classification: str = "Indeterminado"   # Sem Risco, Baixo, Moderado, Alto, Crítico
+    categories: Dict[str, str] = {}     # categoria -> Nenhum, Baixo, Moderado, Alto ({} se a IA falhar)
+    offensive_comments: List[OffensiveComment] = []
     ai_failed: bool = False             # True quando a IA não conseguiu analisar
     summary: Optional[str] = "Resumo não disponível."
     insights: List[str]
