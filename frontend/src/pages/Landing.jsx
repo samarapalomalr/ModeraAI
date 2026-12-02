@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import Demo from "../components/Demo";
 import ThemeToggle from "../components/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
@@ -89,6 +90,12 @@ export default function Landing() {
   const { theme, toggle } = useTheme();
   const { user, isAuthenticated, logout } = useAuth();
 
+  // Vindo de outra página com âncora (ex.: #demo), rola até a seção ao montar.
+  useEffect(() => {
+    const id = window.location.hash.replace(/^#/, "");
+    if (id && !id.startsWith("/")) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <>
       {/* NAVBAR */}
@@ -105,6 +112,9 @@ export default function Landing() {
           <ThemeToggle theme={theme} onToggle={toggle} inline />
           {isAuthenticated ? (
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <a href="#/historico" className="nav-login">
+                Histórico
+              </a>
               <span
                 style={{
                   fontSize: "0.9rem",

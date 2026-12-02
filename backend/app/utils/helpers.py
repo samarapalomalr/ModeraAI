@@ -8,6 +8,19 @@ def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def post_title(caption: str, max_len: int = 80):
+    """Título curto do post: a primeira linha da legenda, sem hashtags/menções soltas no fim."""
+    for line in (caption or "").splitlines():
+        line = re.sub(r"(\s*[#@][\w.]+)+\s*$", "", line)
+        line = clean_text(line)
+        if line:
+            if len(line) <= max_len:
+                return line
+            cut = line[:max_len].rsplit(" ", 1)[0] or line[:max_len]
+            return cut.rstrip(" ,.;:-–—") + "…"
+    return None
+
+
 def extract_hashtags(text: str):
     return re.findall(r"#\w+", text or "")
 
