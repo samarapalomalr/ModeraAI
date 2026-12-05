@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-// Roteamento simples por hash (#/login, #/cadastro). Sem dependências extras.
+// Roteamento simples por hash (#/login, #/cadastro, #/historico). Sem dependências extras.
 // Âncoras da landing (#demo, #recursos...) não são rotas e caem em "/".
-const ROUTES = ["/login", "/cadastro"];
+const ROUTES = ["/login", "/cadastro", "/historico"];
 
 function readRoute() {
   const hash = window.location.hash.replace(/^#/, "");

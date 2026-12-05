@@ -1,6 +1,8 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, computed_field
 from typing import Dict, List, Optional
 from datetime import datetime
+
+from app.utils.helpers import post_title
 
 
 # -----------------------------
@@ -52,8 +54,16 @@ class AuditHistoryItem(BaseModel):
     platform: str
     target_url: Optional[str] = None
     compliance_score: Optional[int] = None
+    summary: Optional[str] = None
     status: str
     created_at: datetime
+    # A legenda só é usada para gerar o título; não vai na resposta da lista.
+    raw_content: Optional[str] = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def title(self) -> Optional[str]:
+        return post_title(self.raw_content)
 
     class Config:
         from_attributes = True
@@ -61,5 +71,4 @@ class AuditHistoryItem(BaseModel):
 
 class AuditDetailResponse(AuditHistoryItem):
     raw_content: Optional[str] = None
-    summary: Optional[str] = None
     result_json: str
