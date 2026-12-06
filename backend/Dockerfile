@@ -5,6 +5,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Fonte com acentos e símbolos para o laudo em PDF (ReportLab)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 # Instala dependências primeiro (aproveita cache de camadas do Docker)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

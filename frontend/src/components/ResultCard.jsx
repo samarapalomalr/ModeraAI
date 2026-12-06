@@ -1,5 +1,6 @@
 import { useState } from "react";
-import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import api, { downloadAuditReport } from "../services/api";
 
 // Nomes das categorias de risco devolvidas pelo backend (domain/normalizers.py)
 export const CATEGORY_LABELS = {
@@ -43,11 +44,35 @@ function toxicityTone(score) {
   return "danger";
 }
 
-export default function ResultCard({ data, title = "Diagnóstico de Moderação" }) {
+export default function ResultCard({ data, title = "Diagnóstico de Moderação", auditId }) {
   // 0 = proxy do backend, 1 = URL direta do CDN, 2 = indisponível
   const [imageStage, setImageStage] = useState(0);
+  const [pdfState, setPdfState] = useState({ loading: false, error: "" });
+  const { clearSession } = useAuth();
 
   if (!data) return null;
+
+  const reportId = auditId ?? data.audit_id;
+
+  const handleDownload = async () => {
+    setPdfState({ loading: true, error: "" });
+    try {
+      await downloadAuditReport(reportId);
+      setPdfState({ loading: false, error: "" });
+    } catch (err) {
+      const status = err.response?.status;
+      if (status === 401) clearSession();
+      setPdfState({
+        loading: false,
+        error:
+          status === 401
+            ? "Sua sessão expirou. Faça login novamente."
+            : status === 404
+              ? "Esta auditoria não foi encontrada."
+              : "Não foi possível gerar o PDF. Tente novamente.",
+      });
+    }
+  };
 
   // A imagem passa pelo proxy do backend (o CDN do Instagram bloqueia hotlink).
   const proxySrc = data.display_url
@@ -86,6 +111,15 @@ export default function ResultCard({ data, title = "Diagnóstico de Moderação"
   return (
     <div className="card result-card">
       <h2 className="result-title">{title}</h2>
+
+      {reportId && (
+        <div className="result-actions">
+          <button type="button" className="button ghost pdf-button" onClick={handleDownload} disabled={pdfState.loading}>
+            {pdfState.loading ? "Gerando PDF..." : "📄 Baixar laudo (PDF)"}
+          </button>
+          {pdfState.error && <span className="pdf-error">{pdfState.error}</span>}
+        </div>
+      )}
 
       {/* SELO GERAL */}
       <div className={`status-banner ${status.tone}`}>

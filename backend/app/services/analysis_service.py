@@ -66,18 +66,21 @@ class AnalysisService:
                 self._cache.set(cache_key, {"result": result, "caption": caption})
 
         # Toda análise pedida pelo usuário entra no histórico dele (inclusive as do cache).
-        self._save_audit(user_id, platform, post_url, caption, result)
-        return result
+        audit_id = self._save_audit(user_id, platform, post_url, caption, result)
+        # Cópia: o id é desta auditoria e não pode ir para o resultado guardado no cache.
+        return {**result, "audit_id": audit_id}
 
-    def _save_audit(self, user_id: Optional[int], platform: str, post_url: str, caption: str, result: dict) -> None:
+    def _save_audit(
+        self, user_id: Optional[int], platform: str, post_url: str, caption: str, result: dict
+    ) -> Optional[int]:
         if not self._audit_repo:
-            return
+            return None
         try:
             # compliance_score = inverso da toxicidade (100 - toxicidade)
             toxicity = result.get("toxicity_score")
             compliance_score = int(max(0, 100 - toxicity)) if toxicity is not None else None
 
-            self._audit_repo.save(
+            audit = self._audit_repo.save(
                 user_id=user_id,
                 platform=platform,
                 target_url=post_url,
@@ -87,5 +90,7 @@ class AnalysisService:
                 result_json=json.dumps(result, ensure_ascii=False),
                 status="FAILED" if result.get("ai_failed") else "COMPLETED",
             )
+            return getattr(audit, "id", None)
         except Exception:
             logger.exception("Falha ao salvar auditoria no histórico")
+            return None

@@ -23,4 +23,18 @@ export const wakeUpBackend = async () => {
   }
 };
 
+// Baixa o laudo da auditoria em PDF (precisa do token, por isso não é um link direto).
+export async function downloadAuditReport(auditId) {
+  const res = await api.get(`/audits/${auditId}/report.pdf`, { responseType: "blob" });
+  const match = /filename="([^"]+)"/.exec(res.headers["content-disposition"] || "");
+  const url = URL.createObjectURL(res.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = match ? match[1] : `laudo-moderaai-${auditId}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default api;

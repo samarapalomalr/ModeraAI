@@ -31,6 +31,7 @@ class OffensiveComment(BaseModel):
 # RESPONSE
 # -----------------------------
 class AnalyzeResponse(BaseModel):
+    audit_id: Optional[int] = None      # id no histórico (usado para baixar o laudo em PDF)
     metrics: Metrics
     display_url: Optional[str] = None
     media_type: str = "imagem"          # imagem, video ou carrossel

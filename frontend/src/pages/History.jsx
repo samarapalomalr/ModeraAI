@@ -162,7 +162,7 @@ export default function History() {
             )}
           </div>
           {selected.data ? (
-            <ResultCard data={selected.data} title="Auditoria salva" />
+            <ResultCard data={selected.data} title="Auditoria salva" auditId={selected.audit.id} />
           ) : (
             <div className="card">
               <p className="summary">{selected.audit.summary || "Detalhes indisponíveis para esta auditoria."}</p>
