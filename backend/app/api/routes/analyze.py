@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from app.api.auth_deps import get_current_user
 from app.api.schemas.analyze import (
@@ -64,3 +64,28 @@ def get_audit(
         return service.get_audit(user.id, audit_id)
     except AuditNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get(
+    "/audits/{audit_id}/report.pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "Laudo da auditoria em PDF"}},
+)
+def get_audit_report(
+    audit_id: int,
+    user=Depends(get_current_user),
+    service: AuditService = Depends(get_audit_service),
+):
+    """Gera o laudo da auditoria em PDF (só para o dono da auditoria)."""
+    try:
+        content, filename = service.build_report(user.id, audit_id)
+    except AuditNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception:
+        logger.exception("Erro ao gerar o laudo em PDF")
+        raise HTTPException(status_code=500, detail="Não foi possível gerar o laudo. Tente novamente.")
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
+    )

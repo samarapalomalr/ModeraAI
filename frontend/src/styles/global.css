@@ -172,6 +172,10 @@ body {
 
 /* ---------- Result ---------- */
 .result-title { text-align: center; font-size: 1.3rem; margin: 0 0 24px; letter-spacing: -0.01em; }
+.result-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; margin: -12px 0 16px; }
+.pdf-button { padding: 8px 16px; font-size: 0.88rem; }
+.pdf-button:disabled { cursor: progress; }
+.pdf-error { color: var(--danger); font-size: 0.85rem; }
 
 .post-layout { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: start; }
 @media (max-width: 680px) { .post-layout { grid-template-columns: 1fr; } }

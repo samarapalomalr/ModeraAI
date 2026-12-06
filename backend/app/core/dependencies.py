@@ -9,6 +9,7 @@ from app.infrastructure.ai.gemini_analyzer import GeminiContentAnalyzer
 from app.infrastructure.ai.gemini_client import GeminiClient
 from app.infrastructure.cache.memory_cache import InMemoryResultCache
 from app.infrastructure.database.session import get_db
+from app.infrastructure.reports.pdf_report import PdfReportRenderer
 from app.infrastructure.scraping.apify_scraper import ApifyPostScraper
 from app.repositories.audit_repository import SqlAlchemyAuditRepository
 from app.infrastructure.security.jwt_service import JwtTokenService
@@ -40,8 +41,18 @@ def get_analysis_service(db: Session = Depends(get_db)) -> AnalysisService:
     )
 
 
+@lru_cache
+def _report_renderer() -> PdfReportRenderer:
+    return PdfReportRenderer()
+
+
 def get_audit_service(db: Session = Depends(get_db)) -> AuditService:
-    return AuditService(SqlAlchemyAuditRepository(db))
+    media = MediaService()
+    return AuditService(
+        SqlAlchemyAuditRepository(db),
+        renderer=_report_renderer(),
+        image_loader=lambda url: media.fetch_image(url)[0],
+    )
 
 
 def get_media_service() -> MediaService:
