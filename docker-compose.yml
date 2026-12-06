@@ -21,11 +21,13 @@ services:
       # Segredo para assinar os tokens de login (troque em produção)
       JWT_SECRET: ${JWT_SECRET:-dev-insecure-change-me}
       ENVIRONMENT: ${ENVIRONMENT:-development}
-      # Banco SQLite salvo no volume compartilhado com o sqlite-web
-      DATABASE_URL: sqlite:////data/${SQLITE_DB_FILE:-moderaai.db}
+      # Banco PostgreSQL (serviço "postgres" abaixo, na rede interna do compose)
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-moderaai}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}@postgres:5432/${POSTGRES_DB:-moderaai}
     volumes:
       - ./backend:/app          # código-fonte (hot reload do uvicorn)
-      - sqlite_data:/data       # banco de dados persistente
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
       interval: 10s
@@ -56,22 +58,53 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------
-  # Interface do banco SQLite - sqlite-web (http://localhost:8080)
+  # Banco de dados - PostgreSQL
   # ---------------------------------------------------------
-  sqlite-web:
-    image: coleifer/sqlite-web
-    container_name: moderaai-sqlite-web
+  postgres:
+    image: postgres:17-alpine
+    container_name: moderaai-postgres
     restart: unless-stopped
-    ports:
-      # Somente 127.0.0.1: a interface não tem autenticação
-      - "127.0.0.1:${SQLITE_WEB_PORT:-8080}:8080"
     environment:
-      SQLITE_DATABASE: ${SQLITE_DB_FILE:-moderaai.db}
+      POSTGRES_USER: ${POSTGRES_USER:-moderaai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+      POSTGRES_DB: ${POSTGRES_DB:-moderaai}
+    ports:
+      # Somente 127.0.0.1: acessível na sua máquina (psql, DBeaver), nunca pela rede
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - sqlite_data:/data
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ---------------------------------------------------------
+  # Interface do banco - pgAdmin (http://localhost:5050)
+  # Login com PGADMIN_EMAIL / PGADMIN_PASSWORD do .env
+  # ---------------------------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4:9
+    container_name: moderaai-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?Defina PGADMIN_EMAIL no arquivo .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Defina PGADMIN_PASSWORD no arquivo .env}
+      # Modo servidor: toda página do pgAdmin exige login
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "True"
+      PGADMIN_DISABLE_POSTFIX: "true"
+    ports:
+      # Somente 127.0.0.1: o pgAdmin não fica exposto na rede
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro   # servidor "ModeraAI" já cadastrado
     depends_on:
-      backend:
-        condition: service_healthy   # o backend cria o arquivo .db na inicialização
+      postgres:
+        condition: service_healthy
 
 volumes:
-  sqlite_data:
+  postgres_data:
+  pgadmin_data:
