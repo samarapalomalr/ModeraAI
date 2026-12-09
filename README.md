@@ -328,7 +328,7 @@ O frontend estará em http://localhost:5173.
 | Endpoint principal de análise (`POST /analyze`) | ✅ Funcionando | #10 |
 | Exportação do laudo em PDF | ✅ Funcionando | #28 · PR #34 |
 | Seletor de plataformas | ✅ Entregue com Instagram (TikTok e YouTube em trabalho futuro) | #15 |
-| Novas páginas (histórico e diretrizes) | ✅ Funcionando | #17 |
+| Novas páginas (histórico e diretrizes) | 🟡 Parcial: histórico feito, diretrizes em trabalho futuro | #17 |
 | Migrações versionadas (Alembic) | ⏳ Pendente | #27 |
 | Suporte a TikTok e YouTube | ⏳ Pendente | #16, #25, #26 |
 | Painel de gráficos e insights | ⏳ Pendente | #18 |
@@ -348,4 +348,4 @@ O frontend estará em http://localhost:5173.
 - **Issues:** planejamento das tarefas por área (`[FRONT]`, `[BACK]`, `[AI]`, `[DB]`, `[DEPLOY]`, `[DOC]`) e registro do feedback de cada entrega.
 - **Pull requests:** cada funcionalidade foi desenvolvida em uma branch própria e integrada à `main` por pull request.
 - **Quadro kanban:** acompanhamento no [GitHub Projects](https://github.com/users/samarapalomalr/projects/6/views/1), com as colunas *Backlog do Produto*, *Sprint Backlog*, *Doing* e *Done*. Cada card tem um responsável do grupo, e as issues fechadas vão automaticamente para *Done*.
-- **Trabalho futuro:** as issues que continuam abertas (#13, #16, #18, #25, #26 e o Alembic da #27) registram o que fica para as próximas versões.
+- **Trabalho futuro:** as issues que continuam abertas (#13, #16, #18, #25, #26 e o Alembic da #27), além da página de diretrizes da #17, registram o que fica para as próximas versões.
