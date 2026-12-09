@@ -12,7 +12,7 @@ Trabalho prático desenvolvido para a disciplina de **Programação Web** do cur
 
 ## 📌 Sobre o projeto
 
-O **ModeraAI** é uma aplicação web Full-Stack que audita publicações de redes sociais com **IA generativa multimodal**. O usuário cola o link de um post do Instagram e, em cerca de 15 segundos, recebe um **laudo de moderação**: o **Google Gemini** analisa juntos a **imagem**, a **legenda** e os **comentários** e aponta nível de risco, toxicidade, faixa etária indicativa, alertas por categoria (discurso de ódio, violência, assédio etc.), comentários ofensivos e recomendações de moderação.
+O **ModeraAI** é uma aplicação web Full-Stack que audita publicações de redes sociais com **IA generativa multimodal**. O usuário cola o link de um post do Instagram e, em cerca de alguns segundos, recebe um **laudo de moderação**: o **Google Gemini** analisa juntos a **imagem ou video**, a **legenda** e os **comentários** e aponta nível de risco, toxicidade, faixa etária indicativa, alertas por categoria (discurso de ódio, violência, assédio etc.), comentários ofensivos e recomendações de moderação.
 
 Cada análise fica salva no **histórico privado** do usuário e pode ser **exportada em PDF**.
 
