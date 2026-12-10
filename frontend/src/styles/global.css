@@ -148,7 +148,7 @@ body {
 }
 .button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(99, 102, 241, 0.55); }
 .button:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
-.button.ghost { background: var(--surface-strong); border: 1px solid var(--border); box-shadow: none; }
+.button.ghost { background: var(--surface-strong); border: 1px solid var(--border); box-shadow: none; color: var(--text); }
 .button.ghost:hover { background: var(--hover-bg); box-shadow: none; }
 
 /* ---------- Error ---------- */
